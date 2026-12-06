@@ -1,6 +1,7 @@
 name: Final build and GameTests
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - development
