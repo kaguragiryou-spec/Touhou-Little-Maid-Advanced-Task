@@ -3,15 +3,21 @@ package com.github.kaguriyou.arestock;
 import com.github.kaguriyou.arestock.crafting.IngredientSpec;
 import com.github.kaguriyou.arestock.crafting.RecipeSpec;
 import com.github.kaguriyou.arestock.crafting.RecursiveCraftingPlanner;
+import com.github.kaguriyou.arestock.crafting.CraftingPlan;
+import com.github.kaguriyou.arestock.crafting.RestockCraftingExecutor;
 import com.github.kaguriyou.arestock.data.RestockTargets;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestHolder;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.Items;
+import net.neoforged.neoforge.items.ItemStackHandler;
 
 import java.util.List;
 import java.util.Map;
+import java.util.ArrayList;
 
 @GameTestHolder(ARestock.MOD_ID)
 public final class ARestockGameTests {
@@ -62,4 +68,39 @@ public final class ARestockGameTests {
         }
         helper.succeed();
     }
+
+    @GameTest
+    public static void recursiveCraftingConsumesAndDepositsItems(GameTestHelper helper) {
+        ResourceLocation log = ResourceLocation.withDefaultNamespace("oak_log");
+        ResourceLocation planks = ResourceLocation.withDefaultNamespace("oak_planks");
+        ResourceLocation sticks = ResourceLocation.withDefaultNamespace("stick");
+        List<RecipeSpec> recipes = List.of(
+                new RecipeSpec(ResourceLocation.withDefaultNamespace("oak_planks"), planks, 4,
+                        List.of(new IngredientSpec(List.of(log), 1))),
+                new RecipeSpec(ResourceLocation.withDefaultNamespace("stick"), sticks, 4,
+                        List.of(new IngredientSpec(List.of(planks), 2)))
+        );
+        var plan = new RecursiveCraftingPlanner(recipes).plan(sticks, 4, Map.of(log, 1));
+        if (plan.isEmpty()) {
+            helper.fail("Could not create the log -> planks -> sticks execution plan");
+            return;
+        }
+
+        ItemStackHandler storage = new ItemStackHandler(9);
+        storage.setStackInSlot(0, Items.OAK_LOG.getDefaultInstance());
+        int completed = RestockCraftingExecutor.execute((ServerLevel) helper.getLevel(), List.of(storage), plan.get());
+        int sticksInStorage = 0;
+        for (int slot = 0; slot < storage.getSlots(); slot++) {
+            if (storage.getStackInSlot(slot).is(Items.STICK)) {
+                sticksInStorage += storage.getStackInSlot(slot).getCount();
+            }
+        }
+        if (completed != 2 || sticksInStorage != 4) {
+            helper.fail("Expected two craft operations and four deposited sticks; got operations="
+                    + completed + ", sticks=" + sticksInStorage);
+            return;
+        }
+        helper.succeed();
+    }
+
 }
