@@ -1,0 +1,4 @@
+{
+  "task.arestock.arestock": "Restock",
+  "task.arestock.arestock.desc": "Craft configured items from nearby stored materials and restock them into chests."
+}

@@ -1,33 +1,23 @@
 # ARestock
 
-A Touhou Little Maid addon for Minecraft 1.21.1 / NeoForge.
+Touhou Little Maid addon targeting Minecraft 1.21.1, NeoForge 21.1.x, and Touhou Little Maid 1.5.4.
 
-## Target compatibility
+## Planned behavior
 
-- Minecraft: 1.21.1
-- NeoForge: 21.1.x
-- Touhou Little Maid: 1.5.4-neoforge+mc1.21.1
-- Java: 21
-
-## Planned feature
-
-Adds the `ARestock` maid task. The maid will use configured item targets, inspect chests and crafting tables inside her restriction area, recursively craft missing intermediate ingredients from available recipes, and deposit the requested outputs into the configured storage area.
-
-Task configuration is intended to use the existing Touhou Little Maid task configuration panel. No replacement GUI is planned.
+- Add the `ARestock` maid task.
+- Configure requested item identifiers in the existing TLM task configuration panel.
+- Search chests and crafting tables inside the maid restriction area.
+- Recursively craft required intermediate ingredients from available recipes.
+- Deposit requested output items into detected storage chests.
 
 ## Development
 
-The project will use Gradle dependency caching and NeoForge GameTest for automated in-game tests. No GitHub Actions build workflow is used.
+Gradle dependency and configuration caching are enabled. Automated in-game tests will use NeoForge GameTest. No GitHub Actions build workflow is used.
 
-Build locally with:
-
+Build:
 ```bash
 gradle build
 gradle runGameTestServer
 ```
 
-The final distributable JAR is produced under `build/libs/` after a successful build.
-
-## Status
-
-Project bootstrap only. The task implementation and verified distributable have not yet been completed.
+The project is currently at the bootstrap stage. The task AI, persistent configuration, existing-menu integration, crafting planner, and passing GameTests are not implemented yet. Do not treat this scaffold as a playable release.
