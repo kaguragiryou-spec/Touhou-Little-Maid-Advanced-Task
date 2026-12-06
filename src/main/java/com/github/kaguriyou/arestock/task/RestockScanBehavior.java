@@ -57,6 +57,9 @@ public final class RestockScanBehavior extends MaidCheckRateTask {
 
         int scanned = 0;
         int craftingTables = 0;
+        int containerBlocks = 0;
+        int blockEntities = 0;
+        List<String> detectedBlocks = new ArrayList<>();
         List<IItemHandler> storages = new ArrayList<>();
         Set<IItemHandler> seenHandlers = Collections.newSetFromMap(new IdentityHashMap<>());
 
@@ -67,8 +70,18 @@ public final class RestockScanBehavior extends MaidCheckRateTask {
             }
             if (maid.hasRestriction() && !maid.isWithinRestriction(pos)) continue;
 
-            if (level.getBlockState(pos).is(Blocks.CRAFTING_TABLE)) craftingTables++;
+            var state = level.getBlockState(pos);
+            if (state.is(Blocks.CRAFTING_TABLE)) craftingTables++;
+            if (state.is(Blocks.CHEST) || state.is(Blocks.TRAPPED_CHEST) || state.is(Blocks.BARREL)) {
+                containerBlocks++;
+                if (detectedBlocks.size() < 12) detectedBlocks.add(pos.toShortString() + "=" + BuiltInRegistries.BLOCK.getKey(state.getBlock()));
+            }
+            var blockEntity = level.getBlockEntity(pos);
+            if (blockEntity != null) blockEntities++;
             IItemHandler handler = level.getCapability(Capabilities.ItemHandler.BLOCK, pos, null);
+            if (handler == null && blockEntity != null) {
+                handler = blockEntity.getCapability(Capabilities.ItemHandler.BLOCK, null);
+            }
             if (handler == null || !seenHandlers.add(handler)) continue;
             storages.add(handler);
         }
@@ -94,13 +107,16 @@ public final class RestockScanBehavior extends MaidCheckRateTask {
 
         RecursiveCraftingPlanner planner = new RecursiveCraftingPlanner(recipes);
         ARestock.LOGGER.info(
-                "ARestock scan started: maid={} dimension={} blocks={} storageHandlers={} craftingTables={} requestedItems={} recipes={} stockItemTypes={}",
-                maid.getUUID(), level.dimension().location(), scanned, storages.size(), craftingTables,
+                "ARestock scan started: maid={} dimension={} blocks={} area={} hasRestriction={} restrictCenter={} restrictRadius={} maidPos={} storageHandlers={} containerBlocks={} blockEntities={} detectedBlocks={} craftingTables={} requestedItems={} recipes={} stockItemTypes={}",
+                maid.getUUID(), level.dimension().location(), scanned, area, maid.hasRestriction(),
+                maid.getRestrictCenter(), maid.getRestrictRadius(), maid.blockPosition(),
+                storages.size(), containerBlocks, blockEntities, detectedBlocks, craftingTables,
                 targets.items().size(), recipes.size(), countStock(storages).size()
         );
 
         if (storages.isEmpty() || craftingTables == 0) {
-            ARestock.LOGGER.warn("ARestock cannot restock maid={}: accessibleContainers={}, craftingTables={}. Put a supported container and a crafting table inside the restriction area.", maid.getUUID(), storages.size(), craftingTables);
+            ARestock.LOGGER.warn("ARestock cannot restock maid={}: accessibleContainers={}, containerBlocks={}, blockEntities={}, detectedBlocks={}, craftingTables={}.",
+                    maid.getUUID(), storages.size(), containerBlocks, blockEntities, detectedBlocks, craftingTables);
             return;
         }
 
