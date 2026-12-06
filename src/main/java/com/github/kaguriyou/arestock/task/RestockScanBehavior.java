@@ -4,6 +4,7 @@ import com.github.kaguriyou.arestock.ARestock;
 import com.github.kaguriyou.arestock.crafting.IngredientSpec;
 import com.github.kaguriyou.arestock.crafting.RecipeSpec;
 import com.github.kaguriyou.arestock.crafting.RecursiveCraftingPlanner;
+import com.github.kaguriyou.arestock.crafting.RestockCraftingExecutor;
 import com.github.kaguriyou.arestock.data.RestockTargets;
 import com.github.kaguriyou.arestock.data.RestockTaskData;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.task.MaidCheckRateTask;
@@ -52,8 +53,8 @@ public final class RestockScanBehavior extends MaidCheckRateTask {
                 : maid.getBoundingBox().inflate(radius, 4, radius);
 
         int scanned = 0;
-        int storageCount = 0;
         int craftingTables = 0;
+        List<IItemHandler> storages = new ArrayList<>();
         Map<net.minecraft.resources.ResourceLocation, Integer> stock = new HashMap<>();
 
         for (BlockPos pos : BlockPos.betweenClosedStream(area).toList()) {
@@ -64,15 +65,13 @@ public final class RestockScanBehavior extends MaidCheckRateTask {
             if (maid.hasRestriction() && !maid.isWithinRestriction(pos)) continue;
 
             if (level.getBlockState(pos).is(Blocks.CRAFTING_TABLE)) craftingTables++;
-
             IItemHandler handler = level.getCapability(Capabilities.ItemHandler.BLOCK, pos, null);
             if (handler == null) continue;
-            storageCount++;
+            storages.add(handler);
             for (int slot = 0; slot < handler.getSlots(); slot++) {
                 ItemStack stack = handler.getStackInSlot(slot);
                 if (stack.isEmpty()) continue;
-                var itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
-                stock.merge(itemId, stack.getCount(), Integer::sum);
+                stock.merge(BuiltInRegistries.ITEM.getKey(stack.getItem()), stack.getCount(), Integer::sum);
             }
         }
 
@@ -98,11 +97,11 @@ public final class RestockScanBehavior extends MaidCheckRateTask {
         RecursiveCraftingPlanner planner = new RecursiveCraftingPlanner(recipes);
         ARestock.LOGGER.debug(
                 "ARestock scan maid={} dimension={} blocks={} storageHandlers={} craftingTables={} requestedItems={} recipes={} stockItemTypes={}",
-                maid.getUUID(), level.dimension().location(), scanned, storageCount, craftingTables,
+                maid.getUUID(), level.dimension().location(), scanned, storages.size(), craftingTables,
                 targets.items().size(), recipes.size(), stock.size()
         );
 
-        if (storageCount == 0 || craftingTables == 0) {
+        if (storages.isEmpty() || craftingTables == 0) {
             ARestock.LOGGER.debug("ARestock needs at least one accessible container and a crafting table inside the restriction area");
             return;
         }
@@ -117,10 +116,9 @@ public final class RestockScanBehavior extends MaidCheckRateTask {
                 ARestock.LOGGER.debug("Target already present in storage: maid={} target={}", maid.getUUID(), target);
                 continue;
             }
-            for (var step : plan.get().steps()) {
-                ARestock.LOGGER.debug("Crafting plan maid={} target={} recipe={} crafts={}",
-                        maid.getUUID(), target, step.recipe().id(), step.crafts());
-            }
+            int crafted = RestockCraftingExecutor.execute(level, storages, plan.get());
+            ARestock.LOGGER.info("ARestock execution maid={} target={} craftedBatches={} plannedSteps={}",
+                    maid.getUUID(), target, crafted, plan.get().steps().size());
         }
     }
 }
