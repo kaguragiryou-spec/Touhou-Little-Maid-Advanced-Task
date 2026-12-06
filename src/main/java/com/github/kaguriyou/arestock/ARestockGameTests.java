@@ -18,7 +18,7 @@ import net.neoforged.neoforge.items.ItemStackHandler;
 import java.util.List;
 import java.util.Map;
 
-@GameTestHolder(ARestock.MOD_ID)
+@GameTest(template = "empty")Holder(ARestock.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class ARestockGameTests {
     private ARestockGameTests() {}
@@ -42,7 +42,7 @@ public final class ARestockGameTests {
         helper.succeed();
     }
 
-    @GameTest
+    @GameTest(template = "empty")
     public static void recursiveLogToPlanksToSticksPlan(GameTestHelper helper) {
         ResourceLocation log = ResourceLocation.withDefaultNamespace("oak_log");
         ResourceLocation planks = ResourceLocation.withDefaultNamespace("oak_planks");
@@ -69,7 +69,7 @@ public final class ARestockGameTests {
         helper.succeed();
     }
 
-    @GameTest
+    @GameTest(template = "empty")
     public static void recursiveCraftingConsumesAndDepositsItems(GameTestHelper helper) {
         ResourceLocation log = ResourceLocation.withDefaultNamespace("oak_log");
         ResourceLocation planks = ResourceLocation.withDefaultNamespace("oak_planks");
