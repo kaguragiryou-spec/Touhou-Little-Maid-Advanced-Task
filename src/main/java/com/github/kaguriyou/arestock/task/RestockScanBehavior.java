@@ -20,6 +20,9 @@ import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.items.IItemHandler;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Set;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -55,9 +58,9 @@ public final class RestockScanBehavior extends MaidCheckRateTask {
         int scanned = 0;
         int craftingTables = 0;
         List<IItemHandler> storages = new ArrayList<>();
-        Map<net.minecraft.resources.ResourceLocation, Integer> stock = new HashMap<>();
+        Set<IItemHandler> seenHandlers = Collections.newSetFromMap(new IdentityHashMap<>());
 
-        for (BlockPos pos : BlockPos.betweenClosedStream(area).toList()) {
+        for (BlockPos pos : BlockPos.betweenClosedStream(area).limit(MAX_SCAN_BLOCKS + 1L).toList()) {
             if (++scanned > MAX_SCAN_BLOCKS) {
                 ARestock.LOGGER.warn("Scan limit reached for maid {}; reduce restriction radius", maid.getUUID());
                 break;
@@ -66,13 +69,8 @@ public final class RestockScanBehavior extends MaidCheckRateTask {
 
             if (level.getBlockState(pos).is(Blocks.CRAFTING_TABLE)) craftingTables++;
             IItemHandler handler = level.getCapability(Capabilities.ItemHandler.BLOCK, pos, null);
-            if (handler == null) continue;
+            if (handler == null || !seenHandlers.add(handler)) continue;
             storages.add(handler);
-            for (int slot = 0; slot < handler.getSlots(); slot++) {
-                ItemStack stack = handler.getStackInSlot(slot);
-                if (stack.isEmpty()) continue;
-                stock.merge(BuiltInRegistries.ITEM.getKey(stack.getItem()), stack.getCount(), Integer::sum);
-            }
         }
 
         List<RecipeSpec> recipes = level.getRecipeManager().getAllRecipesFor(RecipeType.CRAFTING).stream()
@@ -98,7 +96,7 @@ public final class RestockScanBehavior extends MaidCheckRateTask {
         ARestock.LOGGER.debug(
                 "ARestock scan maid={} dimension={} blocks={} storageHandlers={} craftingTables={} requestedItems={} recipes={} stockItemTypes={}",
                 maid.getUUID(), level.dimension().location(), scanned, storages.size(), craftingTables,
-                targets.items().size(), recipes.size(), stock.size()
+                targets.items().size(), recipes.size(), countStock(storages).size()
         );
 
         if (storages.isEmpty() || craftingTables == 0) {
@@ -107,7 +105,7 @@ public final class RestockScanBehavior extends MaidCheckRateTask {
         }
 
         for (var target : targets.items()) {
-            var plan = planner.plan(target, 1, stock);
+            var plan = planner.plan(target, 1, countStock(storages));
             if (plan.isEmpty()) {
                 ARestock.LOGGER.debug("No recursive crafting plan found for maid={} target={}", maid.getUUID(), target);
                 continue;
@@ -120,5 +118,16 @@ public final class RestockScanBehavior extends MaidCheckRateTask {
             ARestock.LOGGER.info("ARestock execution maid={} target={} craftedBatches={} plannedSteps={}",
                     maid.getUUID(), target, crafted, plan.get().steps().size());
         }
+    }
+
+    private static Map<net.minecraft.resources.ResourceLocation, Integer> countStock(List<IItemHandler> storages) {
+        Map<net.minecraft.resources.ResourceLocation, Integer> stock = new HashMap<>();
+        for (IItemHandler handler : storages) {
+            for (int slot = 0; slot < handler.getSlots(); slot++) {
+                ItemStack stack = handler.getStackInSlot(slot);
+                if (!stack.isEmpty()) stock.merge(BuiltInRegistries.ITEM.getKey(stack.getItem()), stack.getCount(), Integer::sum);
+            }
+        }
+        return stock;
     }
 }
