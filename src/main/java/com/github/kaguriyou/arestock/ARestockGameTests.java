@@ -18,7 +18,7 @@ import net.neoforged.neoforge.items.ItemStackHandler;
 import java.util.List;
 import java.util.Map;
 
-@GameTest(template = "empty")Holder(ARestock.MOD_ID)
+@GameTestHolder(ARestock.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class ARestockGameTests {
     private ARestockGameTests() {}
