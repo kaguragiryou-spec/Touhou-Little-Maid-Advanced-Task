@@ -1,7 +1,6 @@
 package com.github.kaguriyou.arestock.task;
 
 import com.github.kaguriyou.arestock.ARestock;
-import com.github.kaguriyou.arestock.data.RestockTaskData;
 import com.github.kaguriyou.arestock.inventory.ARestockConfigContainer;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
@@ -18,6 +17,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public final class ARestockTask implements IMaidTask {
@@ -41,7 +41,7 @@ public final class ARestockTask implements IMaidTask {
 
     @Override
     public List<Pair<Integer, BehaviorControl<? super EntityMaid>>> createBrainTasks(EntityMaid maid) {
-        return List.of(Pair.of(5, new RestockScanBehavior()));
+        return new ArrayList<>(List.of(Pair.of(5, new RestockScanBehavior())));
     }
 
     @Override
