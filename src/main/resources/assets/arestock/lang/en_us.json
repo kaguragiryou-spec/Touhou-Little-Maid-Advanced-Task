@@ -1,4 +1,9 @@
 {
   "task.arestock.arestock": "Restock",
-  "task.arestock.arestock.desc": "Craft configured items from nearby stored materials and restock them into chests."
+  "task.arestock.arestock.desc": "Craft configured items from nearby stored materials and restock them into chests.",
+  "gui.arestock.title": "ARestock Item Configuration",
+  "gui.arestock.item_id": "Item ID (e.g. minecraft:torch)",
+  "gui.arestock.add": "Add",
+  "gui.arestock.targets": "Configured restock items:",
+  "gui.arestock.more": "...and %s more"
 }
