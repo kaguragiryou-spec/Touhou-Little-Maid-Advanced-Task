@@ -1,0 +1,45 @@
+name: Final build and GameTests
+
+on:
+  push:
+    branches:
+      - development
+
+permissions:
+  contents: read
+
+concurrency:
+  group: arestock-final-build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-gametest:
+    name: Build mod and run NeoForge GameTests
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle with dependency caching
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.12.1'
+          cache-read-only: false
+
+      - name: Build and run GameTests in one Gradle invocation
+        run: gradle --no-daemon --stacktrace --console=plain build runGameTestServer
+
+      - name: Publish the playable mod JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: arestock-final-jar
+          path: build/libs/arestock-0.1.0.jar
+          if-no-files-found: error
+          retention-days: 14
