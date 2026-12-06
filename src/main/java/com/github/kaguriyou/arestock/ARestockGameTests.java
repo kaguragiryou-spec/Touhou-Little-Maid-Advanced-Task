@@ -9,6 +9,7 @@ import com.mojang.serialization.JsonOps;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Items;
@@ -18,10 +19,11 @@ import java.util.List;
 import java.util.Map;
 
 @GameTestHolder(ARestock.MOD_ID)
+@PrefixGameTestTemplate(false)
 public final class ARestockGameTests {
     private ARestockGameTests() {}
 
-    @GameTest
+    @GameTest(template = "empty")
     public static void restockTargetCodecRoundTrip(GameTestHelper helper) {
         RestockTargets expected = new RestockTargets(List.of(
                 ResourceLocation.withDefaultNamespace("torch"),
