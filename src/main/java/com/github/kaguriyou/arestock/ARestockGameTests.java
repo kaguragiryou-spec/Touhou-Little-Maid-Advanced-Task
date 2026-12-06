@@ -3,7 +3,6 @@ package com.github.kaguriyou.arestock;
 import com.github.kaguriyou.arestock.crafting.IngredientSpec;
 import com.github.kaguriyou.arestock.crafting.RecipeSpec;
 import com.github.kaguriyou.arestock.crafting.RecursiveCraftingPlanner;
-import com.github.kaguriyou.arestock.crafting.CraftingPlan;
 import com.github.kaguriyou.arestock.crafting.RestockCraftingExecutor;
 import com.github.kaguriyou.arestock.data.RestockTargets;
 import com.mojang.serialization.JsonOps;
@@ -17,7 +16,6 @@ import net.neoforged.neoforge.items.ItemStackHandler;
 
 import java.util.List;
 import java.util.Map;
-import java.util.ArrayList;
 
 @GameTestHolder(ARestock.MOD_ID)
 public final class ARestockGameTests {
