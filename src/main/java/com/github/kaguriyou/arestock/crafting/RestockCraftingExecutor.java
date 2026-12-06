@@ -59,12 +59,8 @@ public final class RestockCraftingExecutor {
             if (!remainder.isEmpty()) outputs.add(remainder.copy());
         }
 
-        Map<ResourceLocation, Integer> required = new HashMap<>();
-        for (ItemStack ingredient : grid) {
-            if (!ingredient.isEmpty()) {
-                required.merge(BuiltInRegistries.ITEM.getKey(ingredient.getItem()), 1, Integer::sum);
-            }
-        }
+        List<ItemStack> required = grid.stream().filter(stack -> !stack.isEmpty())
+                .map(ItemStack::copy).toList();
         List<ItemStack> extracted = extract(storages, required);
         if (extracted == null) return false;
 
@@ -140,23 +136,24 @@ public final class RestockCraftingExecutor {
         return stock;
     }
 
-    private static List<ItemStack> extract(List<IItemHandler> storages, Map<ResourceLocation, Integer> required) {
+    private static List<ItemStack> extract(List<IItemHandler> storages, List<ItemStack> required) {
         List<ItemStack> extracted = new ArrayList<>();
-        for (Map.Entry<ResourceLocation, Integer> entry : required.entrySet()) {
-            int remaining = entry.getValue();
+        for (ItemStack ingredient : required) {
+            boolean found = false;
             for (IItemHandler handler : storages) {
-                for (int slot = 0; slot < handler.getSlots() && remaining > 0; slot++) {
+                for (int slot = 0; slot < handler.getSlots(); slot++) {
                     ItemStack present = handler.getStackInSlot(slot);
-                    if (present.isEmpty() || !BuiltInRegistries.ITEM.getKey(present.getItem()).equals(entry.getKey())) continue;
-                    ItemStack taken = handler.extractItem(slot, remaining, false);
+                    if (present.isEmpty() || !ItemStack.isSameItemSameComponents(present, ingredient)) continue;
+                    ItemStack taken = handler.extractItem(slot, 1, false);
                     if (!taken.isEmpty()) {
                         extracted.add(taken);
-                        remaining -= taken.getCount();
+                        found = true;
+                        break;
                     }
                 }
-                if (remaining == 0) break;
+                if (found) break;
             }
-            if (remaining > 0) {
+            if (!found) {
                 restore(storages, extracted);
                 return null;
             }
