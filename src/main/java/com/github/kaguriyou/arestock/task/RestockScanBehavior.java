@@ -1,18 +1,26 @@
 package com.github.kaguriyou.arestock.task;
 
 import com.github.kaguriyou.arestock.ARestock;
+import com.github.kaguriyou.arestock.crafting.IngredientSpec;
+import com.github.kaguriyou.arestock.crafting.RecipeSpec;
+import com.github.kaguriyou.arestock.crafting.RecursiveCraftingPlanner;
 import com.github.kaguriyou.arestock.data.RestockTargets;
 import com.github.kaguriyou.arestock.data.RestockTaskData;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.task.MaidCheckRateTask;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.item.Items;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.items.IItemHandler;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
@@ -35,6 +43,9 @@ public final class RestockScanBehavior extends MaidCheckRateTask {
 
     @Override
     protected void tick(ServerLevel level, EntityMaid maid, long gameTime) {
+        RestockTargets targets = Objects.requireNonNullElse(
+                maid.getData(RestockTaskData.TARGETS), RestockTargets.empty()
+        );
         double radius = maid.hasRestriction() ? Math.max(1, maid.getRestrictRadius()) : 8;
         AABB area = maid.hasRestriction()
                 ? new AABB(maid.getRestrictCenter()).inflate(radius, 4, radius)
@@ -43,7 +54,7 @@ public final class RestockScanBehavior extends MaidCheckRateTask {
         int scanned = 0;
         int storageCount = 0;
         int craftingTables = 0;
-        long storedTargetItems = 0;
+        Map<net.minecraft.resources.ResourceLocation, Integer> stock = new HashMap<>();
 
         for (BlockPos pos : BlockPos.betweenClosedStream(area).toList()) {
             if (++scanned > MAX_SCAN_BLOCKS) {
@@ -52,31 +63,64 @@ public final class RestockScanBehavior extends MaidCheckRateTask {
             }
             if (maid.hasRestriction() && !maid.isWithinRestriction(pos)) continue;
 
-            if (level.getBlockState(pos).is(Blocks.CRAFTING_TABLE)) {
-                craftingTables++;
-            }
+            if (level.getBlockState(pos).is(Blocks.CRAFTING_TABLE)) craftingTables++;
 
             IItemHandler handler = level.getCapability(Capabilities.ItemHandler.BLOCK, pos, null);
             if (handler == null) continue;
             storageCount++;
             for (int slot = 0; slot < handler.getSlots(); slot++) {
-                var stack = handler.getStackInSlot(slot);
+                ItemStack stack = handler.getStackInSlot(slot);
                 if (stack.isEmpty()) continue;
-                for (var target : maid.getData(RestockTaskData.TARGETS).items()) {
-                    if (stack.is(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(target))) {
-                        storedTargetItems += stack.getCount();
-                    }
-                }
+                var itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
+                stock.merge(itemId, stack.getCount(), Integer::sum);
             }
         }
 
+        List<RecipeSpec> recipes = level.getRecipeManager().getAllRecipesFor(RecipeType.CRAFTING).stream()
+                .map(holder -> {
+                    ItemStack output = holder.value().getResultItem(level.registryAccess());
+                    if (output.isEmpty()) return null;
+                    List<IngredientSpec> ingredients = holder.value().getIngredients().stream()
+                            .filter(ingredient -> !ingredient.isEmpty())
+                            .map(ingredient -> new IngredientSpec(
+                                    java.util.Arrays.stream(ingredient.getItems())
+                                            .filter(stack -> !stack.isEmpty())
+                                            .map(stack -> BuiltInRegistries.ITEM.getKey(stack.getItem()))
+                                            .toList(), 1))
+                            .filter(ingredient -> !ingredient.alternatives().isEmpty())
+                            .toList();
+                    return new RecipeSpec(holder.id(), BuiltInRegistries.ITEM.getKey(output.getItem()),
+                            output.getCount(), ingredients);
+                })
+                .filter(Objects::nonNull)
+                .toList();
+
+        RecursiveCraftingPlanner planner = new RecursiveCraftingPlanner(recipes);
         ARestock.LOGGER.debug(
-                "ARestock scan maid={} dimension={} blocks={} storageHandlers={} craftingTables={} requestedItems={} existingRequestedCount={}",
+                "ARestock scan maid={} dimension={} blocks={} storageHandlers={} craftingTables={} requestedItems={} recipes={} stockItemTypes={}",
                 maid.getUUID(), level.dimension().location(), scanned, storageCount, craftingTables,
-                maid.getData(RestockTaskData.TARGETS).items().size(), storedTargetItems
+                targets.items().size(), recipes.size(), stock.size()
         );
+
         if (storageCount == 0 || craftingTables == 0) {
-            ARestock.LOGGER.debug("ARestock requires at least one accessible container and crafting table inside the restriction area");
+            ARestock.LOGGER.debug("ARestock needs at least one accessible container and a crafting table inside the restriction area");
+            return;
+        }
+
+        for (var target : targets.items()) {
+            var plan = planner.plan(target, 1, stock);
+            if (plan.isEmpty()) {
+                ARestock.LOGGER.debug("No recursive crafting plan found for maid={} target={}", maid.getUUID(), target);
+                continue;
+            }
+            if (plan.get().steps().isEmpty()) {
+                ARestock.LOGGER.debug("Target already present in storage: maid={} target={}", maid.getUUID(), target);
+                continue;
+            }
+            for (var step : plan.get().steps()) {
+                ARestock.LOGGER.debug("Crafting plan maid={} target={} recipe={} crafts={}",
+                        maid.getUUID(), target, step.recipe().id(), step.crafts());
+            }
         }
     }
 }
