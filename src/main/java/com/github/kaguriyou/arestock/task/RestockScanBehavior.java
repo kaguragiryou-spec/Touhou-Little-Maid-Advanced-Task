@@ -46,7 +46,7 @@ public final class RestockScanBehavior extends MaidCheckRateTask {
     }
 
     @Override
-    protected void tick(ServerLevel level, EntityMaid maid, long gameTime) {
+    protected void start(ServerLevel level, EntityMaid maid, long gameTime) {
         RestockTargets targets = Objects.requireNonNullElse(
                 maid.getData(RestockTaskData.TARGETS), RestockTargets.empty()
         );
@@ -93,25 +93,25 @@ public final class RestockScanBehavior extends MaidCheckRateTask {
                 .toList();
 
         RecursiveCraftingPlanner planner = new RecursiveCraftingPlanner(recipes);
-        ARestock.LOGGER.debug(
-                "ARestock scan maid={} dimension={} blocks={} storageHandlers={} craftingTables={} requestedItems={} recipes={} stockItemTypes={}",
+        ARestock.LOGGER.info(
+                "ARestock scan started: maid={} dimension={} blocks={} storageHandlers={} craftingTables={} requestedItems={} recipes={} stockItemTypes={}",
                 maid.getUUID(), level.dimension().location(), scanned, storages.size(), craftingTables,
                 targets.items().size(), recipes.size(), countStock(storages).size()
         );
 
         if (storages.isEmpty() || craftingTables == 0) {
-            ARestock.LOGGER.debug("ARestock needs at least one accessible container and a crafting table inside the restriction area");
+            ARestock.LOGGER.warn("ARestock cannot restock maid={}: accessibleContainers={}, craftingTables={}. Put a supported container and a crafting table inside the restriction area.", maid.getUUID(), storages.size(), craftingTables);
             return;
         }
 
         for (var target : targets.items()) {
             var plan = planner.plan(target, 1, countStock(storages));
             if (plan.isEmpty()) {
-                ARestock.LOGGER.debug("No recursive crafting plan found for maid={} target={}", maid.getUUID(), target);
+                ARestock.LOGGER.info("ARestock found no crafting plan: maid={} target={} availableStockTypes={}", maid.getUUID(), target, countStock(storages).size());
                 continue;
             }
             if (plan.get().steps().isEmpty()) {
-                ARestock.LOGGER.debug("Target already present in storage: maid={} target={}", maid.getUUID(), target);
+                ARestock.LOGGER.info("ARestock target already stocked: maid={} target={}", maid.getUUID(), target);
                 continue;
             }
             int crafted = RestockCraftingExecutor.execute(level, storages, plan.get());
