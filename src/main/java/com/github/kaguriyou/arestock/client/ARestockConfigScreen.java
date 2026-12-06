@@ -26,6 +26,7 @@ public final class ARestockConfigScreen extends MaidTaskConfigGui<ARestockConfig
     );
     private final List<ResourceLocation> targets = new ArrayList<>();
     private EditBox input;
+    private int page;
 
     public ARestockConfigScreen(ARestockConfigContainer menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
@@ -45,13 +46,16 @@ public final class ARestockConfigScreen extends MaidTaskConfigGui<ARestockConfig
         this.addRenderableWidget(Button.builder(Component.translatable("gui.arestock.add"), button -> addTarget())
                 .pos(x + 154, y - 1).size(42, 18).build());
 
-        int shown = Math.min(7, this.targets.size());
-        for (int i = 0; i < shown; i++) {
-            ResourceLocation id = this.targets.get(i);
-            int rowY = y + 27 + i * 15;
-            Component label = BuiltInRegistries.ITEM.containsKey(id)
-                    ? BuiltInRegistries.ITEM.get(id).getDescription()
-                    : Component.literal(id.toString());
+        this.page = Math.max(0, Math.min(this.page, (this.targets.size() - 1) / 7));
+        this.addRenderableWidget(Button.builder(Component.literal("‹"), button -> changePage(-1))
+                .pos(x + 152, y + 23).size(18, 14).build());
+        this.addRenderableWidget(Button.builder(Component.literal("›"), button -> changePage(1))
+                .pos(x + 174, y + 23).size(18, 14).build());
+        int start = this.page * 7;
+        int end = Math.min(this.targets.size(), start + 7);
+        for (int index = start; index < end; index++) {
+            ResourceLocation id = this.targets.get(index);
+            int rowY = y + 27 + (index - start) * 15;
             this.addRenderableWidget(Button.builder(Component.literal("×"), button -> removeTarget(id))
                     .pos(x + 177, rowY - 1).size(18, 14).build());
         }
@@ -65,11 +69,19 @@ public final class ARestockConfigScreen extends MaidTaskConfigGui<ARestockConfig
             return;
         }
         this.targets.add(id);
+        this.page = (this.targets.size() - 1) / 7;
         this.init();
     }
 
     private void removeTarget(ResourceLocation id) {
         this.targets.remove(id);
+        this.page = Math.max(0, Math.min(this.page, (this.targets.size() - 1) / 7));
+        this.init();
+    }
+
+    private void changePage(int direction) {
+        int maxPage = Math.max(0, (this.targets.size() - 1) / 7);
+        this.page = Math.max(0, Math.min(maxPage, this.page + direction));
         this.init();
     }
 
@@ -90,17 +102,17 @@ public final class ARestockConfigScreen extends MaidTaskConfigGui<ARestockConfig
     protected void renderAddition(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
         this.input.render(graphics, mouseX, mouseY, partialTicks);
         graphics.drawString(this.font, Component.translatable("gui.arestock.targets"), this.leftPos + 88, this.topPos + 62, 0x404040, false);
-        for (int i = 0; i < Math.min(7, this.targets.size()); i++) {
-            ResourceLocation id = this.targets.get(i);
+        int start = this.page * 7;
+        int end = Math.min(this.targets.size(), start + 7);
+        for (int index = start; index < end; index++) {
+            ResourceLocation id = this.targets.get(index);
             String label = BuiltInRegistries.ITEM.containsKey(id)
                     ? BuiltInRegistries.ITEM.get(id).getDescription().getString()
                     : id.toString();
-            graphics.drawString(this.font, label, this.leftPos + 90, this.topPos + 75 + i * 15, 0x404040, false);
+            graphics.drawString(this.font, label, this.leftPos + 90, this.topPos + 75 + (index - start) * 15, 0x404040, false);
         }
-        if (this.targets.size() > 7) {
-            graphics.drawString(this.font, Component.translatable("gui.arestock.more", this.targets.size() - 7),
-                    this.leftPos + 90, this.topPos + 181, 0x606060, false);
-        }
+        graphics.drawString(this.font, (this.page + 1) + "/" + Math.max(1, (this.targets.size() + 6) / 7),
+                this.leftPos + 244, this.topPos + 59, 0x606060, false);
     }
 
     @Override
