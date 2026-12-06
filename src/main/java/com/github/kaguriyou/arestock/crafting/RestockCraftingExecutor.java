@@ -70,7 +70,7 @@ public final class RestockCraftingExecutor {
             int insertedCount = result.getCount() - remainder.getCount();
             if (insertedCount > 0) insertedOutputs.add(result.copyWithCount(insertedCount));
             if (!remainder.isEmpty()) {
-                restore(storages, insertedOutputs);
+                removeInserted(storages, insertedOutputs);
                 restore(storages, extracted);
                 ARestock.LOGGER.error("ARestock output insertion failed; rolled back inserted outputs and ingredients where possible");
                 return false;
@@ -163,6 +163,22 @@ public final class RestockCraftingExecutor {
             }
         }
         return extracted;
+    }
+
+    private static void removeInserted(List<IItemHandler> storages, List<ItemStack> stacks) {
+        for (ItemStack inserted : stacks) {
+            int remaining = inserted.getCount();
+            for (IItemHandler handler : storages) {
+                for (int slot = 0; slot < handler.getSlots() && remaining > 0; slot++) {
+                    ItemStack present = handler.getStackInSlot(slot);
+                    if (present.isEmpty() || !ItemStack.isSameItemSameComponents(present, inserted)) continue;
+                    ItemStack removed = handler.extractItem(slot, remaining, false);
+                    remaining -= removed.getCount();
+                }
+                if (remaining == 0) break;
+            }
+            if (remaining > 0) ARestock.LOGGER.error("ARestock rollback could not remove {} inserted items of {}", remaining, inserted);
+        }
     }
 
     private static void restore(List<IItemHandler> storages, List<ItemStack> stacks) {
