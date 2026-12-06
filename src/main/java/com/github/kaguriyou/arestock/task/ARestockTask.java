@@ -41,7 +41,7 @@ public final class ARestockTask implements IMaidTask {
 
     @Override
     public List<Pair<Integer, BehaviorControl<? super EntityMaid>>> createBrainTasks(EntityMaid maid) {
-        return List.of();
+        return List.of(Pair.of(5, new RestockScanBehavior()));
     }
 
     @Override
