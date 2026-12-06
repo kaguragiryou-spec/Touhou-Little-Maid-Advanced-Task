@@ -8,7 +8,7 @@ import com.github.kaguriyou.arestock.data.RestockTargets;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.GameTestHolder;
+import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Items;
