@@ -64,11 +64,15 @@ public final class RestockCraftingExecutor {
         List<ItemStack> extracted = extract(storages, required);
         if (extracted == null) return false;
 
+        List<ItemStack> insertedOutputs = new ArrayList<>();
         for (ItemStack result : outputs) {
             ItemStack remainder = insert(storages, result);
+            int insertedCount = result.getCount() - remainder.getCount();
+            if (insertedCount > 0) insertedOutputs.add(result.copyWithCount(insertedCount));
             if (!remainder.isEmpty()) {
+                restore(storages, insertedOutputs);
                 restore(storages, extracted);
-                ARestock.LOGGER.error("ARestock output insertion failed after simulation; attempted to restore ingredients");
+                ARestock.LOGGER.error("ARestock output insertion failed; rolled back inserted outputs and ingredients where possible");
                 return false;
             }
         }
@@ -164,7 +168,7 @@ public final class RestockCraftingExecutor {
     private static void restore(List<IItemHandler> storages, List<ItemStack> stacks) {
         for (ItemStack stack : stacks) {
             ItemStack leftover = insert(storages, stack);
-            if (!leftover.isEmpty()) ARestock.LOGGER.error("ARestock could not fully roll back extracted ingredients: {}", leftover);
+            if (!leftover.isEmpty()) ARestock.LOGGER.error("ARestock could not fully roll back items: {}", leftover);
         }
     }
 
